@@ -120,12 +120,16 @@ accessibility-testing/
 accessibility suite in Chromium. It runs on every push and PR, and **weekly** as well, because both
 sites under test are live and can change without this repo changing.
 
-Every run writes `reports/a11y-summary.json` (status, finding ID, axe violations and error per
-test), and the rest of the automation reads that one file:
+The suite runs on the shared [playwright-ci](https://github.com/VincentJerico/playwright-ci) pipeline:
+Chromium's headless shell comes from a cache, `apt` only runs when a system library is missing, and a
+test that only passes on retry fails the run.
+
+Every run writes `a11y-summary.json` (status, finding ID, axe violations and error per test) next to
+the HTML report, and the rest of the automation reads that one file:
 
 | Job               | What it does                                                                                                                                                                                                              | When                                                               |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Accessibility     | Runs the suite, writes the results table to the job summary, uploads the HTML report                                                                                                                                      | Every run                                                          |
+| Accessibility     | Runs the suite on the shared pipeline, writes the results table to the job summary, uploads the HTML report                                                                                                               | Every run                                                          |
 | PR comment        | Posts the same table on the PR as one comment, updated in place on each push                                                                                                                                              | Pull requests                                                      |
 | Regression issues | Opens an issue per newly failing test, comments when the failure changes, closes it when the test passes again. A broken pin (F-1 ... F-8) gets its own title, because it means the defect was fixed or the page changed. | Weekly and manual runs of `main`; a dry run elsewhere              |
 | Results page      | Publishes the latest run, a run-over-run trend and the Playwright report to GitHub Pages                                                                                                                                  | Runs of `main`, once Pages is on (repo variable `A11Y_PAGES=true`) |

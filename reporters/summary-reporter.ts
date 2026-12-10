@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, relative } from 'node:path';
 import type { FullConfig, Reporter, Suite, TestCase } from '@playwright/test/reporter';
 import type { Violation } from '../src/a11y.ts';
@@ -9,6 +9,7 @@ interface Options {
   outputFile?: string;
 }
 
+const REPORT_DIR = 'playwright-report';
 const ANSI = /\x1b\[[0-9;]*m/g; // eslint-disable-line no-control-regex
 
 /** Writes RunSummary JSON at the end of the run. Pure bookkeeping: it never changes a result. */
@@ -39,8 +40,13 @@ export default class SummaryReporter implements Reporter {
       tests,
       totals: totals(tests),
     };
+    const json = JSON.stringify(summary, null, 2);
     mkdirSync(dirname(this.outputFile), { recursive: true });
-    writeFileSync(this.outputFile, JSON.stringify(summary, null, 2));
+    writeFileSync(this.outputFile, json);
+    // Also put it next to the HTML report: playwright-report/ is the one folder every CI path
+    // uploads, including the shared playwright-ci pipeline. Listed after `html`, this runs once the
+    // HTML report is written, so it isn't cleared.
+    if (existsSync(REPORT_DIR)) writeFileSync(`${REPORT_DIR}/a11y-summary.json`, json);
   }
 
   private record(test: TestCase): TestRecord {
