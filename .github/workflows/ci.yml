@@ -27,34 +27,49 @@ jobs:
       - run: npm run format:check
       - run: npm run typecheck
 
+  # The suite runs on the shared pipeline: cached Chromium headless shell, apt only when a library
+  # is missing, flaky tests fail the gate. https://github.com/VincentJerico/playwright-ci
+  e2e:
+    name: Accessibility tests
+    needs: quality
+    uses: VincentJerico/playwright-ci/.github/workflows/playwright.yml@v1
+    with:
+      id: a11y
+      # One job: the suite runs in ~15 s, so a second shard would only add setup time. It also keeps
+      # the plan job (which lists tests with its own --reporter) out of the way of the line below.
+      shards: '1'
+      # The pipeline passes --reporter on the command line, which replaces the config's reporters.
+      # This re-lists its single-shard set (list,html,github,json) and adds the summary reporter,
+      # which writes playwright-report/a11y-summary.json into the uploaded report. Every job
+      # below reads it from there.
+      args: --reporter=list,html,github,json,./reporters/summary-reporter.ts
+
+  # Keeps the required check's name (ruleset "Protect main") and adds this repo's results table.
   a11y:
     name: Accessibility (WCAG 2.2 AA)
-    needs: quality
+    needs: e2e
+    if: always()
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npx playwright test
+      - uses: actions/download-artifact@v8
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        with:
+          name: a11y-report-${{ github.run_attempt }}
+          path: playwright-report
       - name: Job summary
-        if: ${{ !cancelled() }}
-        run: node scripts/report.ts reports/a11y-summary.json >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
-        with:
-          name: playwright-report
-          path: playwright-report/
-          retention-days: 14
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
-        with:
-          name: a11y-summary
-          path: reports/a11y-summary.json
-          retention-days: 90
+        if: ${{ !cancelled() && hashFiles('playwright-report/a11y-summary.json') != '' }}
+        run: node scripts/report.ts playwright-report/a11y-summary.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Gate
+        env:
+          RESULT: ${{ needs.e2e.result }}
+        run: |
+          [ "$RESULT" = success ] || { echo "::error::Accessibility tests: $RESULT"; exit 1; }
+          test -f playwright-report/a11y-summary.json || { echo "::error::No a11y-summary.json in the report artifact"; exit 1; }
 
   gate-selftest:
     name: Gate self-test (must fail on planted defects)
@@ -97,9 +112,9 @@ jobs:
           node-version: 22
       - uses: actions/download-artifact@v8
         with:
-          name: a11y-summary
-          path: reports
-      - run: node scripts/pr-comment.ts reports/a11y-summary.json
+          name: a11y-report-${{ github.run_attempt }}
+          path: playwright-report
+      - run: node scripts/pr-comment.ts playwright-report/a11y-summary.json
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -121,15 +136,15 @@ jobs:
           node-version: 22
       - uses: actions/download-artifact@v8
         with:
-          name: a11y-summary
-          path: reports
+          name: a11y-report-${{ github.run_attempt }}
+          path: playwright-report
       - name: File issues
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           APPLY: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
         run: |
           if [ "$APPLY" = "true" ]; then mode=""; else mode="--dry-run"; fi
-          node scripts/file-issues.ts reports/a11y-summary.json $mode >> "$GITHUB_STEP_SUMMARY"
+          node scripts/file-issues.ts playwright-report/a11y-summary.json $mode >> "$GITHUB_STEP_SUMMARY"
 
   # Publishes the latest results and the trend to GitHub Pages. Runs on main once the repo
   # variable A11Y_PAGES is "true" (set after Pages is turned on with source "GitHub Actions").
@@ -155,15 +170,11 @@ jobs:
           node-version: 22
       - uses: actions/download-artifact@v8
         with:
-          name: a11y-summary
-          path: reports
-      - uses: actions/download-artifact@v8
-        with:
-          name: playwright-report
+          name: a11y-report-${{ github.run_attempt }}
           path: site/report
       - uses: actions/configure-pages@v6
         id: pages
-      - run: node scripts/build-site.ts reports/a11y-summary.json site
+      - run: node scripts/build-site.ts site/report/a11y-summary.json site
         env:
           PAGES_URL: ${{ steps.pages.outputs.base_url }}
       - uses: actions/upload-pages-artifact@v5
