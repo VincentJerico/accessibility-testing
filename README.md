@@ -8,11 +8,11 @@
 [![CI](https://github.com/VincentJerico/accessibility-testing/actions/workflows/ci.yml/badge.svg)](https://github.com/VincentJerico/accessibility-testing/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
 ![WCAG 2.2 AA](https://img.shields.io/badge/WCAG-2.2%20AA-005A9C)
-![axe-core](https://img.shields.io/badge/axe--core-4.13-663399)
+![axe-core](https://img.shields.io/badge/axe--core-4.14-663399)
 ![Playwright](https://img.shields.io/badge/Playwright-2EAD33?logo=playwright&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
 
-<sub>QA portfolio: [01 journey](https://github.com/VincentJerico/qa-engineering-journey) · [02 framework](https://github.com/VincentJerico/playwright-framework-template) · [03 api](https://github.com/VincentJerico/api-testing-framework) · [04 taskflow](https://github.com/VincentJerico/taskflow-under-test) · **05 accessibility** · [06 security](https://github.com/VincentJerico/security-testing) · [07 performance](https://github.com/VincentJerico/performance-testing) · [profile](https://github.com/VincentJerico)</sub>
+<sub>QA portfolio: [01 journey](https://github.com/VincentJerico/qa-engineering-journey) · [02 framework](https://github.com/VincentJerico/playwright-framework-template) · [03 api](https://github.com/VincentJerico/api-testing-framework) · [04 taskflow](https://github.com/VincentJerico/taskflow-under-test) · **05 accessibility** · [06 security](https://github.com/VincentJerico/security-testing) · [07 performance](https://github.com/VincentJerico/performance-testing) · [playwright-ci](https://github.com/VincentJerico/playwright-ci) · [live site](https://vincentjerico.vercel.app) · [profile](https://github.com/VincentJerico)</sub>
 
 Automated and keyboard accessibility testing against WCAG 2.2 AA, using Playwright and axe-core,
 with a written audit of what it found.
@@ -20,9 +20,10 @@ with a written audit of what it found.
 > axe-core's WCAG rules found 0 violations on every [SauceDemo](https://www.saucedemo.com) page. The
 > keyboard and manual audit found 7 WCAG failures, including one that stops a keyboard-only user from
 > checking out. (axe's best-practice rule `page-has-heading-one`, which the WCAG gate leaves out, does
-> flag F-5.) [Read the audit](docs/FINDINGS.md).
+> flag F-5.) [Read the audit](docs/FINDINGS.md) or see the
+> [latest test results](https://vincentjerico.github.io/accessibility-testing/).
 
-Automated scanners catch roughly 30 to 40% of accessibility issues. This repo covers that part, then
+On this site, the WCAG scan alone would have reported a clean pass. So the repo runs the scan, then
 tests what a scanner can't: whether you can reach things by keyboard, whether focus is visible,
 where focus goes and comes back to, focus hidden behind overlays, ARIA state and page structure.
 
@@ -134,14 +135,17 @@ test that only passes on retry fails the run.
 Every run writes `a11y-summary.json` (status, finding ID, axe violations and error per test) next to
 the HTML report, and the rest of the automation reads that one file:
 
-| Job               | What it does                                                                                                                                                                                                              | When                                                               |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Accessibility     | Runs the suite on the shared pipeline, writes the results table to the job summary, uploads the HTML report                                                                                                               | Every run                                                          |
-| PR comment        | Posts the same table on the PR as one comment, updated in place on each push                                                                                                                                              | Pull requests                                                      |
-| Regression issues | Opens an issue per newly failing test, comments when the failure changes, closes it when the test passes again. A broken pin (F-1 ... F-8) gets its own title, because it means the defect was fixed or the page changed. | Weekly and manual runs of `main`; a dry run elsewhere              |
-| Results page      | Publishes the latest run, a run-over-run trend and the Playwright report to GitHub Pages                                                                                                                                  | Runs of `main`, once Pages is on (repo variable `A11Y_PAGES=true`) |
-| Gate self-test    | Proves the reusable gate fails a planted-bad page for the planted reasons and passes a clean one                                                                                                                          | Every run                                                          |
-| Reusable gate     | Calls the gate the way another repo would, against the clean fixture                                                                                                                                                      | Every run                                                          |
+| Job               | What it does                                                                                                     | When                                                           |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Accessibility     | Runs the suite, writes the results table to the job summary, uploads the HTML report                             | Every run                                                      |
+| PR comment        | Posts the same table on the PR as one comment, updated on each push                                              | Pull requests                                                  |
+| Regression issues | Opens an issue per newly failing test and closes it when the test passes again                                   | Weekly and manual runs of `main`; a dry run elsewhere          |
+| Results page      | Publishes the latest run and its trend to [GitHub Pages](https://vincentjerico.github.io/accessibility-testing/) | Runs of `main`, while the repo variable `A11Y_PAGES` is `true` |
+| Gate self-test    | Proves the reusable gate fails a planted-bad page and passes a clean one                                         | Every run                                                      |
+| Reusable gate     | Calls the gate the way another repo would, against the clean page                                                | Every run                                                      |
+
+A broken pin (F-1 to F-8) gets its own issue title, because it means the defect was fixed or the page
+changed. If a failure changes, the planner comments on the open issue.
 
 The regression planner only touches issues labelled `a11y-automation`, ignores flaky passes, and
 never closes an issue because a test didn't run, so a filtered or partial run can't close anything.
